@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sonic Reality - 2D Side Scroller</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #87CEEB, #98FB98);
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+        
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+        
+        .game-container {
+            border: 3px solid #34495e;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            background: #fff;
+            padding: 20px;
+        }
+        
+        canvas {
+            border: 2px solid #2c3e50;
+            border-radius: 5px;
+            background: #87CEEB;
+        }
+        
+        .controls {
+            margin-top: 15px;
+            text-align: center;
+            color: #34495e;
+        }
+        
+        .timer {
+            font-size: 24px;
+            font-weight: bold;
+            color: #e74c3c;
+            margin-bottom: 10px;
+        }
+        
+        .instructions {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            max-width: 600px;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+    <h1>🦔 Sonic Reality 🦔</h1>
+    
+    <div class="game-container">
+        <div class="timer" id="timer">Time: 3:00</div>
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        <div class="controls">
+            <p><strong>Controls:</strong> Arrow Keys to move, Spacebar to jump</p>
+        </div>
+    </div>
+    
+    <div class="instructions">
+        <p><strong>Objective:</strong> Reach the finish line before time runs out!</p>
+        <p>Run, jump, and dodge obstacles in this Sonic-style adventure.</p>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html> 

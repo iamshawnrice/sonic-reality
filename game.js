@@ -9,6 +9,12 @@ class SonicGame {
         this.gameWon = false;
         this.gameLost = false;
 
+        // Countdown state
+        this.countdownActive = true;
+        this.countdownNumber = 3;
+        this.countdownStartTime = Date.now();
+        this.countdownDuration = 1000; // 1 second per number
+
         // Timer (3 minutes = 180 seconds)
         this.timeRemaining = 180;
         this.lastTimeUpdate = Date.now();
@@ -32,7 +38,7 @@ class SonicGame {
             velocityX: 0,
             velocityY: 0,
             onGround: true,
-            speed: 5,
+            speed: 4.5, // Matches Super Sonic speed with hoverboard!
             jumpPower: 15,
             gravity: 0.8,
             // Animation properties
@@ -60,16 +66,12 @@ class SonicGame {
         // Finish line (positioned to take ~2 minutes to reach)
         this.finishLine = { x: this.worldWidth - 100, y: this.groundY - 60, width: 10, height: 60 };
 
-        // Obstacles
+        // Obstacles (all jump type platforms)
         this.obstacles = [
             { x: 500, y: this.groundY - 40, width: 60, height: 40, type: 'jump' },
-            { x: 800, y: this.groundY - 20, width: 80, height: 20, type: 'crawl' },
             { x: 1200, y: this.groundY - 40, width: 60, height: 40, type: 'jump' },
-            { x: 1600, y: this.groundY - 20, width: 80, height: 20, type: 'crawl' },
             { x: 2000, y: this.groundY - 40, width: 60, height: 40, type: 'jump' },
-            { x: 2400, y: this.groundY - 20, width: 80, height: 20, type: 'crawl' },
             { x: 2800, y: this.groundY - 40, width: 60, height: 40, type: 'jump' },
-            { x: 3200, y: this.groundY - 20, width: 80, height: 20, type: 'crawl' },
             { x: 3600, y: this.groundY - 40, width: 60, height: 40, type: 'jump' }
         ];
 
@@ -163,6 +165,12 @@ class SonicGame {
     }
 
     handleInput() {
+        // Don't allow input during countdown
+        if (this.countdownActive) {
+            this.player.velocityX = 0;
+            return;
+        }
+
         // Reset velocity
         this.player.velocityX = 0;
 
@@ -189,8 +197,43 @@ class SonicGame {
             this.player.velocityY += this.player.gravity;
         }
 
-        // Update position
+        // Update X position first and check for side collisions
         this.player.x += this.player.velocityX;
+
+        // Check for side collisions (walls)
+        for (let obstacle of this.obstacles) {
+            if (this.isColliding(this.player, obstacle)) {
+                const playerLeft = this.player.x;
+                const playerRight = this.player.x + this.player.width;
+                const playerTop = this.player.y;
+                const playerBottom = this.player.y + this.player.height;
+                const obstacleLeft = obstacle.x;
+                const obstacleRight = obstacle.x + obstacle.width;
+                const obstacleTop = obstacle.y;
+                const obstacleBottom = obstacle.y + obstacle.height;
+
+                // Only treat as wall if NOT landing on top
+                // Check if we're NOT landing from above (player bottom is not near obstacle top)
+                const isLandingOnTop = playerBottom <= obstacleTop + 5 &&
+                    playerBottom >= obstacleTop - 10 &&
+                    playerRight > obstacleLeft &&
+                    playerLeft < obstacleRight &&
+                    this.player.velocityY >= 0;
+
+                if (!isLandingOnTop) {
+                    // Side collision - push back horizontally
+                    if (this.player.velocityX > 0) {
+                        // Moving right, hit left side of obstacle
+                        this.player.x = obstacleLeft - this.player.width;
+                    } else if (this.player.velocityX < 0) {
+                        // Moving left, hit right side of obstacle
+                        this.player.x = obstacleRight;
+                    }
+                }
+            }
+        }
+
+        // Update Y position
         this.player.y += this.player.velocityY;
 
         // Update running animation
@@ -203,11 +246,41 @@ class SonicGame {
             this.player.animationFrame = 0;
         }
 
-        // Ground collision
-        if (this.player.y >= this.groundY - this.player.height) {
+        // Check for platform/obstacle collision (land on top)
+        let onPlatform = false;
+        for (let obstacle of this.obstacles) {
+            // Check if player is landing on top of obstacle
+            const playerBottom = this.player.y + this.player.height;
+            const obstacleTop = obstacle.y;
+            const playerLeft = this.player.x;
+            const playerRight = this.player.x + this.player.width;
+            const obstacleLeft = obstacle.x;
+            const obstacleRight = obstacle.x + obstacle.width;
+
+            // Check if player's feet are above the obstacle and within its horizontal bounds
+            if (this.player.velocityY >= 0 && // Falling or at rest
+                playerBottom >= obstacleTop &&
+                playerBottom <= obstacleTop + 10 && // Allow small overlap for landing
+                playerRight > obstacleLeft &&
+                playerLeft < obstacleRight) {
+
+                // Land on top of obstacle
+                this.player.y = obstacleTop - this.player.height;
+                this.player.velocityY = 0;
+                this.player.onGround = true;
+                onPlatform = true;
+                break;
+            }
+        }
+
+        // Ground collision (only if not on a platform)
+        if (!onPlatform && this.player.y >= this.groundY - this.player.height) {
             this.player.y = this.groundY - this.player.height;
             this.player.velocityY = 0;
             this.player.onGround = true;
+        } else if (!onPlatform) {
+            // Not on ground or platform
+            this.player.onGround = false;
         }
 
         // Keep player in world bounds
@@ -225,6 +298,11 @@ class SonicGame {
     }
 
     updateCPURacers() {
+        // Don't move CPU racers during countdown
+        if (this.countdownActive) {
+            return;
+        }
+
         for (let racer of this.cpuRacers) {
             if (racer.finished) continue;
 
@@ -259,15 +337,80 @@ class SonicGame {
                 racer.velocityY += racer.gravity;
             }
 
-            // Update position
+            // Update X position first and check for side collisions
             racer.x += racer.velocityX;
+
+            // Check for side collisions (walls)
+            for (let obstacle of this.obstacles) {
+                if (this.isColliding(racer, obstacle)) {
+                    const racerLeft = racer.x;
+                    const racerRight = racer.x + racer.width;
+                    const racerTop = racer.y;
+                    const racerBottom = racer.y + racer.height;
+                    const obstacleLeft = obstacle.x;
+                    const obstacleRight = obstacle.x + obstacle.width;
+                    const obstacleTop = obstacle.y;
+                    const obstacleBottom = obstacle.y + obstacle.height;
+
+                    // Only treat as wall if NOT landing on top
+                    // Check if we're NOT landing from above (racer bottom is not near obstacle top)
+                    const isLandingOnTop = racerBottom <= obstacleTop + 5 &&
+                        racerBottom >= obstacleTop - 10 &&
+                        racerRight > obstacleLeft &&
+                        racerLeft < obstacleRight &&
+                        racer.velocityY >= 0;
+
+                    if (!isLandingOnTop) {
+                        // Side collision - push back horizontally
+                        if (racer.velocityX > 0) {
+                            // Moving right, hit left side of obstacle
+                            racer.x = obstacleLeft - racer.width;
+                        } else if (racer.velocityX < 0) {
+                            // Moving left, hit right side of obstacle
+                            racer.x = obstacleRight;
+                        }
+                    }
+                }
+            }
+
+            // Update Y position
             racer.y += racer.velocityY;
 
-            // Ground collision
-            if (racer.y >= this.groundY - racer.height) {
+            // Check for platform/obstacle collision (land on top)
+            let onPlatform = false;
+            for (let obstacle of this.obstacles) {
+                // Check if racer is landing on top of obstacle
+                const racerBottom = racer.y + racer.height;
+                const obstacleTop = obstacle.y;
+                const racerLeft = racer.x;
+                const racerRight = racer.x + racer.width;
+                const obstacleLeft = obstacle.x;
+                const obstacleRight = obstacle.x + obstacle.width;
+
+                // Check if racer's feet are above the obstacle and within its horizontal bounds
+                if (racer.velocityY >= 0 && // Falling or at rest
+                    racerBottom >= obstacleTop &&
+                    racerBottom <= obstacleTop + 10 && // Allow small overlap for landing
+                    racerRight > obstacleLeft &&
+                    racerLeft < obstacleRight) {
+
+                    // Land on top of obstacle
+                    racer.y = obstacleTop - racer.height;
+                    racer.velocityY = 0;
+                    racer.onGround = true;
+                    onPlatform = true;
+                    break;
+                }
+            }
+
+            // Ground collision (only if not on a platform)
+            if (!onPlatform && racer.y >= this.groundY - racer.height) {
                 racer.y = this.groundY - racer.height;
                 racer.velocityY = 0;
                 racer.onGround = true;
+            } else if (!onPlatform) {
+                // Not on ground or platform
+                racer.onGround = false;
             }
 
             // Keep racer in world bounds
@@ -278,19 +421,6 @@ class SonicGame {
     }
 
     checkCollisions() {
-        // Check obstacle collisions for player
-        for (let obstacle of this.obstacles) {
-            if (this.isColliding(this.player, obstacle)) {
-                if (obstacle.type === 'jump' && this.player.y + this.player.height > obstacle.y + 10) {
-                    // Hit from above - bounce back
-                    this.player.x = obstacle.x - this.player.width;
-                } else if (obstacle.type === 'crawl' && this.player.y + this.player.height > obstacle.y + 5) {
-                    // Hit from above - bounce back
-                    this.player.x = obstacle.x - this.player.width;
-                }
-            }
-        }
-
         // Check finish line collision for player
         if (this.isColliding(this.player, this.finishLine) && !this.player.finished) {
             this.player.finished = true;
@@ -339,7 +469,36 @@ class SonicGame {
             rect1.y + rect1.height > rect2.y;
     }
 
+    updateCountdown() {
+        if (!this.countdownActive) return;
+
+        // Update timer display during countdown
+        const countdownText = this.countdownNumber > 0 ? `Get Ready: ${this.countdownNumber}` : 'GO!';
+        this.timerElement.textContent = countdownText;
+
+        const currentTime = Date.now();
+        const elapsed = currentTime - this.countdownStartTime;
+
+        if (elapsed >= this.countdownDuration) {
+            this.countdownNumber--;
+            this.countdownStartTime = currentTime;
+
+            if (this.countdownNumber < 0) {
+                // Countdown finished, race starts!
+                this.countdownActive = false;
+                this.countdownNumber = 0;
+                // Reset timer display to show actual time
+                const minutes = Math.floor(this.timeRemaining / 60);
+                const seconds = this.timeRemaining % 60;
+                this.timerElement.textContent = `Time: ${minutes}:${seconds.toString().padStart(2, '0')}`;
+            }
+        }
+    }
+
     updateTimer() {
+        // Don't update timer during countdown
+        if (this.countdownActive) return;
+
         const currentTime = Date.now();
         if (currentTime - this.lastTimeUpdate >= 1000) { // 1 second
             this.timeRemaining--;
@@ -609,9 +768,52 @@ class SonicGame {
         this.ctx.fillRect(playerX + 1, playerY + 16, 6, 4);
         this.ctx.fillStyle = '#00FF00'; // Green watch screen
         this.ctx.fillRect(playerX + 2, playerY + 17, 4, 2);
+
+        // Draw hoverboard (under the feet when on ground)
+        if (this.player.onGround) {
+            const hoverboardY = playerY + 52; // Position below the shoes
+
+            // Hoverboard glow effect
+            this.ctx.fillStyle = 'rgba(0, 191, 255, 0.3)'; // Cyan glow
+            this.ctx.fillRect(playerX + 3, hoverboardY + 3, 26, 4);
+
+            // Main hoverboard body
+            this.ctx.fillStyle = '#1E90FF'; // Dodger blue
+            this.ctx.fillRect(playerX + 4, hoverboardY + 2, 24, 6);
+
+            // Hoverboard details
+            this.ctx.fillStyle = '#00BFFF'; // Deep sky blue
+            this.ctx.fillRect(playerX + 6, hoverboardY + 3, 20, 4);
+
+            // Center line
+            this.ctx.fillStyle = '#FFFFFF';
+            this.ctx.fillRect(playerX + 15, hoverboardY + 1, 2, 8);
+
+            // Hoverboard edges (rounded effect)
+            this.ctx.fillStyle = '#4169E1';
+            this.ctx.fillRect(playerX + 4, hoverboardY + 2, 24, 2);
+            this.ctx.fillRect(playerX + 4, hoverboardY + 6, 24, 2);
+        }
     }
 
     drawUI() {
+        // Draw countdown overlay
+        if (this.countdownActive) {
+            this.ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            this.ctx.fillRect(0, 0, this.canvasWidth, this.canvasHeight);
+
+            const countdownText = this.countdownNumber > 0 ? this.countdownNumber.toString() : 'GO!';
+            const fontSize = this.countdownNumber > 0 ? '120px' : '100px';
+            const color = this.countdownNumber > 0 ? '#FFFFFF' : '#00FF00';
+
+            this.ctx.fillStyle = color;
+            this.ctx.font = `bold ${fontSize} Arial`;
+            this.ctx.textAlign = 'center';
+            this.ctx.textBaseline = 'middle';
+            this.ctx.fillText(countdownText, this.canvasWidth / 2, this.canvasHeight / 2);
+            return; // Don't draw other UI during countdown
+        }
+
         // Draw race results if game is won
         if (this.gameWon && this.finishOrder.length > 0) {
             this.ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
@@ -665,6 +867,11 @@ class SonicGame {
         this.lastTimeUpdate = Date.now();
         this.cameraX = 0;
 
+        // Reset countdown
+        this.countdownActive = true;
+        this.countdownNumber = 3;
+        this.countdownStartTime = Date.now();
+
         // Reset player
         this.player.x = 100;
         this.player.y = this.canvasHeight - 80;
@@ -699,6 +906,7 @@ class SonicGame {
 
     gameLoop() {
         if (this.gameRunning) {
+            this.updateCountdown();
             this.handleInput();
             this.updatePlayer();
             this.checkCollisions();

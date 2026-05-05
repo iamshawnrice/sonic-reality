@@ -3,78 +3,284 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sonic Reality - 2D Side Scroller</title>
+    <title>Sonic Reality :: Unhinged Edition</title>
     <style>
-        body {
+        * { box-sizing: border-box; }
+
+        html, body {
             margin: 0;
-            padding: 20px;
-            background: linear-gradient(135deg, #87CEEB, #98FB98);
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            padding: 8px 10px 10px;
+            background: radial-gradient(circle at top, #2c1a4d 0%, #0a0a1f 70%);
+            color: #fff;
             font-family: 'Arial', sans-serif;
             display: flex;
             flex-direction: column;
             align-items: center;
-            min-height: 100vh;
+            min-height: 100%;
+            box-sizing: border-box;
         }
-        
+
         h1 {
-            color: #2c3e50;
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            margin: 0 0 6px 0;
+            font-size: 38px;
+            font-family: 'Arial Black', Arial, sans-serif;
+            background: linear-gradient(90deg, #ffd700, #ff7700, #ff3df0);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 0 4px 20px rgba(255, 100, 0, 0.4);
+            letter-spacing: 2px;
         }
-        
-        .game-container {
-            border: 3px solid #34495e;
-            border-radius: 10px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-            background: #fff;
-            padding: 20px;
+
+        .subtitle {
+            color: #ff3df0;
+            font-weight: 800;
+            letter-spacing: 4px;
+            margin-bottom: 14px;
+            font-size: 14px;
+            text-transform: uppercase;
         }
-        
+
+        .game-shell {
+            position: relative;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            max-width: 100%;
+            min-height: 0;
+            border-radius: 14px;
+            background: linear-gradient(135deg, #1a1a2e, #16213e);
+            box-shadow: 0 20px 60px rgba(0,0,0,0.6), 0 0 0 2px #ff3df055 inset;
+            padding: 12px;
+        }
+
+        .hud {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 8px;
+            font-family: 'Arial Black', Arial, sans-serif;
+            margin-bottom: 8px;
+            width: 100%;
+        }
+        .hud-pill {
+            background: rgba(0, 0, 0, 0.55);
+            border: 2px solid #ffffff22;
+            color: #fff;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 16px;
+            letter-spacing: 1px;
+        }
+        #timer { color: #ff5555; }
+        #hud-rings { color: #ffd700; }
+        #hud-bank { color: #00bfff; }
+        #hud-powerup { color: #ff3df0; min-width: 130px; text-align: center; }
+
+        .canvas-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
+            width: 100%;
+        }
+
+        .canvas-stack {
+            position: relative;
+            display: inline-block;
+            line-height: 0;
+        }
+
         canvas {
-            border: 2px solid #2c3e50;
-            border-radius: 5px;
+            display: block;
+            max-width: 100%;
+            max-height: 100%;
             background: #87CEEB;
-        }
-        
-        .controls {
-            margin-top: 15px;
-            text-align: center;
-            color: #34495e;
-        }
-        
-        .timer {
-            font-size: 24px;
-            font-weight: bold;
-            color: #e74c3c;
-            margin-bottom: 10px;
-        }
-        
-        .instructions {
-            background: #ecf0f1;
-            padding: 15px;
             border-radius: 8px;
-            margin-top: 15px;
-            max-width: 600px;
+            box-shadow: 0 0 0 3px #00000044, 0 0 30px #ff3df044;
+            image-rendering: pixelated;
+        }
+
+        .controls {
+            margin-top: 12px;
+            text-align: center;
+            color: #aab;
+            font-size: 13px;
+        }
+        .controls kbd {
+            background: #ffffff14;
+            border: 1px solid #ffffff33;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* === Overlays === */
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(6px);
+            border-radius: 8px;
+            z-index: 20;
+            padding: 30px;
             text-align: center;
         }
+        .overlay h2 {
+            font-family: 'Arial Black', Arial, sans-serif;
+            font-size: 32px;
+            margin: 0 0 8px 0;
+            background: linear-gradient(90deg, #ffd700, #ff7700);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+        .overlay p { margin: 4px 0; color: #ddd; }
+
+        #title-overlay {
+            background: transparent;
+            backdrop-filter: none;
+            -webkit-backdrop-filter: none;
+        }
+        #title-overlay .title-hint {
+            font-size: 22px;
+            color: #fff;
+            font-weight: 900;
+            margin-top: 8px;
+        }
+
+        /* Character select grid + preview above selection */
+        .select-grid-region {
+            position: relative;
+            width: 100%;
+            max-width: 720px;
+            margin: 16px 0 18px 0;
+        }
+        .select-char-preview {
+            position: absolute;
+            width: 104px;
+            height: 124px;
+            z-index: 15;
+            pointer-events: none;
+            transition: left 0.2s ease-out, top 0.2s ease-out;
+            filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+        }
+        .select-char-preview canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+        .select-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(140px, 1fr));
+            gap: 14px;
+            margin: 0;
+            max-width: 720px;
+            width: 100%;
+        }
+        .char-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 2px solid #ffffff33;
+            border-radius: 12px;
+            padding: 14px 10px;
+            transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+        .char-card.selected {
+            transform: translateY(-4px) scale(1.04);
+            border-color: #ffd700;
+            box-shadow: 0 0 20px #ffd70077;
+            background: rgba(255, 215, 0, 0.08);
+        }
+        .char-card.locked .char-name,
+        .char-card.locked .char-desc { opacity: 0.55; }
+        .char-name { font-family: 'Arial Black', Arial, sans-serif; font-size: 18px; margin-bottom: 4px; }
+        .char-desc { font-size: 12px; color: #cdd; min-height: 56px; line-height: 1.3; }
+        .char-status { margin-top: 10px; }
+        .badge {
+            display: inline-block;
+            font-family: 'Arial Black', Arial, sans-serif;
+            font-size: 10px;
+            padding: 4px 8px;
+            border-radius: 999px;
+            letter-spacing: 1px;
+        }
+        .badge.unlocked { background: #00aa66; color: #fff; }
+        .badge.cost { background: #aa3030; color: #fff; }
+        .badge.cost.affordable { background: #ff7700; }
+
+        .bank-display {
+            color: #ffd700;
+            font-family: 'Arial Black', Arial, sans-serif;
+            font-size: 16px;
+            margin-top: 6px;
+        }
+        .select-hint { color: #aaa; font-size: 13px; margin-top: 10px; }
     </style>
 </head>
 <body>
-    <h1>🦔 Sonic Reality 🦔</h1>
-    
-    <div class="game-container">
-        <div class="timer" id="timer">Time: 3:00</div>
-        <canvas id="gameCanvas" width="800" height="400"></canvas>
+    <h1>SONIC REALITY</h1>
+    <div class="subtitle">// UNHINGED EDITION //</div>
+
+    <div class="game-shell" id="game-shell">
+        <div class="hud">
+            <div class="hud-pill" id="hud-level">Campaign</div>
+            <div class="hud-pill" id="timer">Time: 3:00</div>
+            <div class="hud-pill" id="hud-rings">RINGS 0</div>
+            <div class="hud-pill" id="hud-powerup"></div>
+            <div class="hud-pill" id="hud-bank">BANK 0</div>
+        </div>
+
+        <div class="canvas-wrap">
+            <div class="canvas-stack">
+            <canvas id="gameCanvas" width="800" height="400"></canvas>
+
+            <div class="overlay" id="title-overlay">
+                <!-- canvas draws the actual title art; this overlay just exists for layering / accessibility -->
+            </div>
+
+            <div class="overlay" id="select-overlay">
+                <h2>SELECT YOUR RUNNER</h2>
+                <p>Use <kbd>&larr;</kbd> <kbd>&rarr;</kbd> to choose, <kbd>Enter</kbd> to select / unlock</p>
+                <div class="select-grid-region">
+                    <div id="select-char-preview" class="select-char-preview" aria-hidden="true">
+                        <canvas id="selectCharPreviewCanvas" width="100" height="120"></canvas>
+                    </div>
+                    <div class="select-grid"></div>
+                </div>
+                <div class="bank-display">Ring Bank: 0</div>
+                <p class="select-hint">Locked characters cost rings from your bank. Super Sonic also requires Tails &amp; Knuckles unlocked first.</p>
+            </div>
+            </div>
+        </div>
+
         <div class="controls">
-            <p><strong>Controls:</strong> Arrow Keys to move, Spacebar to jump</p>
+            <strong>Controls:</strong>
+            <kbd>&larr;</kbd> <kbd>&rarr;</kbd> move &nbsp;|&nbsp;
+            <kbd>Space</kbd> jump / kart fly (hold up, release down) &nbsp;|&nbsp;
+            <kbd>Z</kbd> rockets (kart auto-fires) &nbsp;|&nbsp;
+            <kbd>Enter</kbd> menu &nbsp;|&nbsp;
+            <kbd>R</kbd> restart &nbsp;|&nbsp;
+            <kbd>F</kbd> fullscreen &nbsp;|&nbsp;
+            <kbd>T</kbd> TikTok mode &nbsp;|&nbsp;
+            <kbd>M</kbd> mute
         </div>
     </div>
-    
-    <div class="instructions">
-        <p><strong>Objective:</strong> Reach the finish line before time runs out!</p>
-        <p>Run, jump, and dodge obstacles in this Sonic-style adventure.</p>
-    </div>
 
-    <script src="game.js"></script>
+    <script type="module" src="js/main.js"></script>
 </body>
-</html> 
+</html>
